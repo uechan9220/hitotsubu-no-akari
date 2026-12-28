@@ -10,7 +10,7 @@ const runs = a => { const o = []; let n = 0; for (const v of [...a, 0]) if (v) n
 // 猫の道のしくみ(判定だけ。solve.js の確認でも使う)
 const CATN = [ // 0 はじまり。t: 種類
   { x: 512, y: 98 }, { x: 542, y: 92 }, { x: 600, y: 86 }, { x: 663, y: 92, k: 'dog' }, { x: 712, y: 86 }, { x: 759, y: 84, k: 'g1' }, { x: 783, y: 96 }, { x: 807, y: 84, k: 'g2' }, { x: 832, y: 90 }, { x: 898, y: 96 }];
-const CATE = [[0, 1], [1, 2], [2, 3], [2, 4, 3], [4, 5], [4, 6, 5], [6, 7], [6, 8, 7], [8, 9]]; // [a, b, 必要な灯り]
+const CATE = [[0, 1], [1, 2], [2, 3], [2, 4, 3], [3, 4, 3], [4, 5], [4, 6, 5], [6, 7], [6, 8, 7], [8, 9]]; // [a, b, 必要な灯り]
 const catStep = (st, i) => { // st = {lit:[古い順], at}
   let lit = [...st.lit], at = st.at;
   if (lit.includes(i)) return { lit: lit.filter(v => v !== i), at };
@@ -78,13 +78,16 @@ const Bd = {
     draw() { if (F.end) return; for (let k = 0; k < 12; k++) { const q = k / 12 * 6.283 + G.t * .25; G.px(o.x + Math.cos(q) * 4.4, o.y + Math.sin(q) * 4.4, PALE, .6 + .4 * Math.sin(G.t * 2)); } if (hold > 0) G.H(o.x, o.y, 20 + hold * 16, 0, Math.min(.8, hold * .3)); } }; },
   // 猫の帰り道
   cat(o) {
-    let st = { lit: [], at: 0 }, cx = 512, path = [], run = 0, done = 0;
+    let st = { lit: [], at: 0 }, cx = 512, run = 0, done = 0, told = '';
     const g = SC.slope.ground, floor = i => CATN[i].k === 'g1' || CATN[i].k === 'g2' ? g(CATN[i].x) - 28 : i === 3 ? g(CATN[3].x) - 22 : i === 2 || i === 4 || i === 6 || i === 8 ? g(CATN[i].x) - 15 : g(CATN[i].x);
     let cy = g(512), tx = 512, ty = cy;
     return { ...o, acts: () => F.catpath || done ? [] : CATN.slice(1).map((n, k) => ({ x: n.x, y: n.y, r: 14, label: st.lit.includes(k + 1) ? '消す' : 'ともす', act() {
       const i = k + 1, was = st.at; st = catStep(st, i); G.sfx(st.lit.includes(i) ? 'lamp' : 'off', i); F.dog = st.lit.includes(3) ? 1 : 0;
-      if (st.at !== was) { tx = CATN[st.at].x; ty = floor(st.at); if (st.at === 9) done = 1; }
-      else if (st.lit.includes(i)) { const e = CATE.find(([a, b]) => (a === was && b === i) || (b === was && a === i)); if (e) G.say(e[2] === 3 ? '犬が起きている。スミは動かない。' : '門がしまっている。スミは動かない。'); }
+      const top = at => CATN[at].k === 'g1' || CATN[at].k === 'g2'; let said = '';
+      if (st.at !== was) { tx = CATN[st.at].x; ty = floor(st.at); if (st.at === 9) done = 1; else if (top(st.at)) said = 'スミは、門の上にのった。'; else if (top(was) && st.at < was) said = 'スミが、おりてきた。つぎは、門のすぐ右の灯りを、つけるか、つけなおす。'; }
+      else if (st.lit.includes(i)) { const e = CATE.find(([a, b]) => (a === was && b === i) || (b === was && a === i)); said = e ? e[2] === 3 ? '犬が起きている。スミは動かない。' : '門がしまっている。スミは動かない。'
+        : top(was) && i > was ? 'スミは、門の上にいる。すぐ左の灯りを、いちど消してつけなおすと、おりてくる。' : 'スミからは遠い。となりの灯りを、つけるか、つけなおす。'; }
+      if (said || told) G.say(said, 6000); told = said;
       if (!F.catsaid) { F.catsaid = 1; G.say('スミは、となりでついた灯りへ歩いていく。いちどにつくのは三つまで。', 6000); } } })),
       update(dt) { const d = Math.hypot(tx - cx, ty - cy), v = 46 * dt; run = d > 1; if (d > 1) { cx += (tx - cx) / d * Math.min(d, v); cy += (ty - cy) / d * Math.min(d, v); } else if (done === 1) { done = 2; o.done(); } },
       draw() { const { D, px, H, HUE, setLm, cat, t } = G; const open1 = st.lit.includes(5) || F.catpath, open2 = st.lit.includes(7) || F.catpath, sleep = st.lit.includes(3) || F.catpath;
